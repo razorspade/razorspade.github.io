@@ -803,6 +803,15 @@ body{font-size:15px;letter-spacing:-.003em;-webkit-font-smoothing:antialiased}
 .sum .big,.clock,.facts dd{transition:color .3s}
 @media (prefers-reduced-motion:reduce){.chip.run::before{animation:none}}
 </style>
+<style>
+/* Web-Demo: Einstellungen ausgeblendet, Sprache und Link zur App-Seite im Mehr-Menü */
+#tab-einstellungen,[data-tab="einstellungen"]{display:none!important}
+.demo-lang{display:flex;gap:6px;margin:10px 0}
+.demo-lang button{flex:1;padding:10px 6px;border-radius:12px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.demo-lang button.on{background:#3ddc84;border-color:#3ddc84;color:#0b1a10}
+.demo-store{display:block;text-align:center;text-decoration:none;margin-top:8px;padding:14px;border-radius:16px;background:#3ddc84!important;color:#0b1a10!important;font-weight:700}
+.demo-note{font-size:12px;opacity:.7;margin:10px 2px 0;line-height:1.4}
+</style>
 </head>
 <body>
 
@@ -1549,8 +1558,10 @@ body{font-size:15px;letter-spacing:-.003em;-webkit-font-smoothing:antialiased}
   <div class="sheet" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="moreTitle">
     <div class="sheet-head"><h2 id="moreTitle">Mehr</h2><button type="button" class="x" id="moreClose" aria-label="Schließen">×</button></div>
     <button type="button" class="btn secondary" data-tab="urlaub">Urlaub</button>
-    <button type="button" class="btn secondary" data-tab="einstellungen">Einstellungen</button>
+    <div class="demo-lang" id="demoLang"><button type="button" data-l="de">Deutsch</button><button type="button" data-l="en">English</button><button type="button" data-l="fr">Français</button></div>
     <button type="button" class="btn secondary" data-act="imp-open">Impressum &amp; Datenschutz</button>
+    <a class="demo-store" id="demoStore" href="/hourbank/"></a>
+    <p class="demo-note" id="demoNote"></p>
   </div>
 </div>
 
@@ -2714,7 +2725,7 @@ function monthEmpty(first,last){
 }
 /* Wischen zwischen den Reitern */
 (function(){
-  const ORDER=['heute','woche','monat','verlauf','urlaub','einstellungen'];
+  const ORDER=['heute','woche','monat','verlauf','urlaub'];
   let sx=0,sy=0,st=0,ok=false;
   function blocked(el){
     for(let n=el;n&&n!==document.body&&n.nodeType===1;n=n.parentElement){
@@ -4425,5 +4436,14 @@ initDb().then(function(ok){
 })();
 </script>
 
+<script>
+(function(){
+ var l='de';try{l=localStorage.getItem('stundenkonto-lang')||'de'}catch(e){}
+ var t=function(d,e,f){return l==='fr'?f:l==='en'?e:d};
+ var s=document.getElementById('demoStore');if(s)s.textContent=t('HourBank – Coming 2027 · Zur App-Seite','HourBank – coming 2027 · App page','HourBank – Coming 2027 · Page de l\'appli');
+ var n=document.getElementById('demoNote');if(n)n.textContent=t('Web-Demo mit Beispieldaten einer 40-Stunden-Woche. Einträge bleiben nur in diesem Browser.','Web demo with sample data for a 40-hour week. Entries stay in this browser only.','Démo web avec des données d\'exemple pour une semaine de 40 heures. Les saisies restent dans ce navigateur.');
+ var g=document.getElementById('demoLang');if(g){[].forEach.call(g.children,function(b){b.classList.toggle('on',b.getAttribute('data-l')===l);b.addEventListener('click',function(){try{localStorage.setItem('stundenkonto-lang',b.getAttribute('data-l'));localStorage.setItem('lang',b.getAttribute('data-l'))}catch(e){}location.reload()})})}
+})();
+</script>
 </body>
 </html>
