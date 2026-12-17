@@ -1,0 +1,3 @@
+art=mond
+speed=18
+mond=691,208

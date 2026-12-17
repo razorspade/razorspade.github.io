@@ -1,0 +1,2 @@
+art=pan
+speed=27

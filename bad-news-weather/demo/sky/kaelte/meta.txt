@@ -1,0 +1,2 @@
+art=detail
+speed=18
