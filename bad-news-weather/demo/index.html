@@ -154,6 +154,20 @@ main{max-width:460px;margin:0 auto;padding:18px 16px 40px}
 <div class="disc" id="disc"></div>
 <a class="cta" id="store" href="https://play.google.com/store/apps/details?id=com.razorspade.badnewsweather"></a>
 <div class="demo" id="demo"></div>
+<style>
+.test{margin-top:22px}
+.tbar{display:flex;align-items:center;gap:8px;margin-top:12px}
+.tbar button{height:44px;min-width:44px;border:0;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;font:500 18px Roboto,sans-serif;cursor:pointer;display:grid;place-items:center;padding:0 10px}
+.tbar button.on{background:var(--red)}
+.tbar .tl{flex:1;text-align:center;font-size:15px;font-weight:500}
+.test.live{position:sticky;bottom:12px;z-index:5;background:rgba(10,20,40,.92);box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.test.live .tinfo{margin-top:8px}
+.tinfo{font-size:12px;color:var(--dim);margin-top:10px;text-align:center;min-height:16px}
+</style>
+<section class="glass test" id="test"><div class="hd" id="tTest"></div>
+ <div class="tbar"><button id="tPrev" aria-label="zurück">‹</button><div class="tl" id="tLabel"></div><button id="tNext" aria-label="weiter">›</button></div>
+ <div class="tbar"><button id="tDay" style="flex:1"></button><button id="tMoon" style="flex:1"></button><button id="tOff" style="flex:1"></button></div>
+ <div class="tinfo" id="tInfo"></div></section>
 </main>
 
 <script>
@@ -233,7 +247,8 @@ function clothes(){
 
 // ---------- Mond
 const SYN=29.530588853,NEW2000=947182440000;
-const moonPh=()=>{const x=((Date.now()-NEW2000)/864e5/SYN)%1;return x<0?x+1:x};
+let MOON_OV=null;
+const moonPh=()=>{if(MOON_OV!=null)return MOON_OV;const x=((Date.now()-NEW2000)/864e5/SYN)%1;return x<0?x+1:x};
 const moonLit=p=>(1-Math.cos(2*Math.PI*p))/2;
 const moonName=p=>({de:['Neumond','Zunehmende Sichel','Erstes Viertel','Zunehmender Mond','Vollmond','Abnehmender Mond','Letztes Viertel','Abnehmende Sichel'],en:['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'],fr:['Nouvelle lune','Premier croissant','Premier quartier','Gibbeuse croissante','Pleine lune','Gibbeuse décroissante','Dernier quartier','Dernier croissant']})[L][Math.floor(p*8+.5)%8];
 function moonSvg(p){const r=15,lit=moonLit(p),wax=p<.5,k=(1-2*lit)*r;
@@ -399,9 +414,12 @@ function render(){
  $('store').textContent=t3('Bad News Weather bei Google Play','Get Bad News Weather on Google Play','Bad News Weather sur Google Play');
  $('disc').textContent=t3('Wetterdaten aus öffentlichen Quellen, nicht von Bad News Weather erzeugt. Alle Angaben ohne Gewähr.','Weather data from public sources, not created by Bad News Weather. All information without guarantee.','Données météo issues de sources publiques, non produites par Bad News Weather. Informations sans garantie.');
  $('demo').textContent=t3('Web-Demo mit Bobby, Sprüche-Modus und Trier. In der App: eigene Orte, 10 Figuren, Eilmeldung, Werbung, Terminal, Widgets und Warnungen.','Web demo with Bobby, quotes mode and Trier. In the app: your own places, 10 characters, breaking news, ads, terminal, widgets and warnings.',"Démo web avec Bobby, mode phrases et Trèves. Dans l'appli : tes lieux, 10 personnages, flash info, pub, terminal, widgets et alertes.");
+ paintTest();
  if(!W)return;
+ applyTest();
  const c=W.current,d=W.days[0];
- cat=cat0(c.code,c.temp,c.wind);
+ const cat1=cat0(c.code,c.temp,c.wind);if(cat1!==cat)curQuote='';
+ cat=cat1;
  $('sky').className='sky'+(!c.day?' night':c.code<=1?' clear':'');
  photoSky.set(new URLSearchParams(location.search).get('sky')||sceneFor(c.code,cat,c.day));
  $('fig').src='fig/'+cat.toLowerCase()+'.webp';
@@ -432,6 +450,34 @@ async function boot(spin){
  render();
 }
 $('refresh').addEventListener('click',()=>boot(true));
+// ---------- Wetter-Testmodus wie in der App: Wetterlagen durchschalten, Tag/Nacht, Mondphase
+const TESTS=[['Sonne','Sun','Soleil',0,18,8],['Leicht bewölkt','Partly cloudy','Peu nuageux',2,12,10],['Bedeckt','Overcast','Couvert',3,9,10],['Nebel','Fog','Brouillard',45,6,3],
+ ['Niesel','Drizzle','Bruine',53,9,12],['Regen','Rain','Pluie',63,10,15],['Gewitter','Thunder','Orage',95,20,25],['Schnee','Snow','Neige',73,-2,10],
+ ['Wind','Wind','Vent',3,10,60],['Hitze','Heat','Chaleur',0,33,5],['Kälte','Cold','Froid',0,-8,8]];
+let TEST=null,tIdx=0,tDay=true,tMoon=-1;
+function applyTest(){
+ if(!W)return;
+ if(!W._real)W._real=W.current;
+ if(TEST==null){W.current=W._real;return}
+ const d=TESTS[tIdx];W.current={...W._real,code:d[3],temp:d[4],feels:d[4]-2,wind:d[5],day:tDay};
+}
+function paintTest(){
+ $('tTest').textContent=t3('Wetter testen','Try the weather','Tester la météo');
+ $('test').classList.toggle('live',TEST!=null);
+ const d=TESTS[tIdx];$('tLabel').textContent=TEST==null?t3('Echtes Wetter','Real weather','Météo réelle'):t3(d[0],d[1],d[2]);
+ $('tDay').textContent=tDay?'☀':'☾';$('tDay').classList.toggle('on',TEST!=null);
+ $('tMoon').innerHTML=moonSvg(moonPh());$('tMoon').classList.toggle('on',MOON_OV!=null);
+ $('tOff').textContent='✕';$('tOff').title=t3('Echtes Wetter','Real weather','Météo réelle');
+ $('tInfo').textContent=TEST==null?t3('Mit ‹ › eine Wetterlage wählen, ☀/☾ für Tag oder Nacht, Mond für die Mondphase.','Use ‹ › to pick a weather, ☀/☾ for day or night, moon for the moon phase.','Choisis une météo avec ‹ ›, ☀/☾ pour jour ou nuit, la lune pour sa phase.')
+  :t3('Mond: ','Moon: ','Lune : ')+moonName(moonPh());
+}
+function testGo(){TEST=1;render();setQuote(true);window.scrollTo({top:0,behavior:'smooth'})}
+$('tPrev').onclick=()=>{if(TEST!=null)tIdx=(tIdx+TESTS.length-1)%TESTS.length;testGo()};
+$('tNext').onclick=()=>{if(TEST!=null)tIdx=(tIdx+1)%TESTS.length;testGo()};
+$('tDay').onclick=()=>{tDay=!tDay;testGo()};
+// Mond: 8 Phasen nacheinander, dafür Nacht und klarer Himmel (dort ist der Mond groß zu sehen)
+$('tMoon').onclick=()=>{tMoon=(tMoon+1)%8;MOON_OV=tMoon/8+.0001;tDay=false;if(TEST==null||![0,1,9,10].includes(tIdx))tIdx=0;TEST=1;render();paintTest();window.scrollTo({top:0,behavior:'smooth'})};
+$('tOff').onclick=()=>{TEST=null;MOON_OV=null;tMoon=-1;tDay=true;render();setQuote(true)};
 // ---------- Foto-Himmel wie in der App (Wolkenbilder je Wetterlage, ziehend, mit Mondphase)
 function sceneFor(code,cat,day){
  const b={SUN:day?'sonne':'klar',HEAT:day?'hitze':'klar',COLD:'kaelte',CLOUD:code<=2?'wolkig':'bedeckt',FOG:'nebel',DRIZZLE:'regen',RAIN:'regen',THUNDER:'gewitter',SNOW:'schnee',WIND:'wind'}[cat]||'bedeckt';
