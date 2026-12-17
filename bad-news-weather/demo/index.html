@@ -618,6 +618,35 @@ const skyFx=(()=>{
     g.strokeStyle='#fff';g.globalAlpha=f;g.lineWidth=2.4*D*wd+.6*D;g.stroke(path)}}
   g.globalAlpha=1;
  }
+ // Raureif bei Kälte (wie in der App mit Foto-Himmel): Eisblumen von den Rändern, beschlagener Rand, Reifkörner
+ let rimeC=null,rimeKey='';
+ function makeRime(){
+  const w=Math.max(2,Math.round(W/2)),h=Math.max(2,Math.round(H/2)),c=document.createElement('canvas');c.width=w;c.height=h;const q=c.getContext('2d');
+  let s=77;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  const m=Math.min(w,h);
+  q.save();q.translate(w/2,h/2);q.scale(w*.62,h*.62);
+  const gr=q.createRadialGradient(0,0,0,0,0,1);gr.addColorStop(0,'rgba(244,249,255,0)');gr.addColorStop(.58,'rgba(244,249,255,0)');gr.addColorStop(.82,'rgba(234,244,255,.19)');gr.addColorStop(1,'rgba(244,249,255,.38)');
+  q.fillStyle=gr;q.fillRect(-2,-2,4,4);q.restore();
+  q.fillStyle='rgba(255,255,255,.047)';q.fillRect(0,0,w,h);
+  q.fillStyle='#fff';
+  for(let i=0;i<w*h/90;i++){const x=r()*w,y=r()*h,e=Math.min(Math.min(x,w-x)/w,Math.min(y,h-y)/h)*2;if(r()<e*2.2)continue;
+   q.globalAlpha=(25+Math.floor(r()*65))/255;q.beginPath();q.arc(x,y,.4+r()*.9,0,7);q.fill()}
+  q.strokeStyle='#fff';q.lineCap='round';
+  const fern=(x,y,a,len,d)=>{const ex=x+Math.cos(a)*len,ey=y+Math.sin(a)*len;q.lineWidth=.35+d*.3;q.globalAlpha=(45+d*22)/255;
+   q.beginPath();q.moveTo(x,y);q.lineTo(ex,ey);q.stroke();if(d<=0||len<2.5)return;
+   const n=2+Math.floor(r()*3);for(let k=1;k<=n;k++){const f=k/(n+1),bx=x+(ex-x)*f,by=y+(ey-y)*f,bl=len*(.5-f*.25)*(.8+r()*.4);
+    fern(bx,by,a+1.05+(r()-.5)*.3,bl,d-1);fern(bx,by,a-1.05+(r()-.5)*.3,bl,d-1)}
+   fern(ex,ey,a+(r()-.5)*.5,len*.55,d-1)};
+  const seeds=Math.floor((w+h)/30);
+  for(let i=0;i<seeds;i++){const side=Math.floor(r()*4);let u=r();u=r()<.5?u*u*.5:1-u*u*.5;
+   const[x,y,a]=side===0?[u*w,0,Math.PI/2]:side===1?[u*w,h,-Math.PI/2]:side===2?[0,u*h,0]:[w,u*h,Math.PI];
+   fern(x,y,a+(r()-.5)*1.1,m*(.05+r()*.14),3)}
+  return c;
+ }
+ function doRime(){
+  const k=W+'x'+H;if(!rimeC||rimeKey!==k){rimeC=makeRime();rimeKey=k}
+  g.globalAlpha=Math.max(0,Math.min(1,(190+35*Math.sin(T*.35))/255));g.drawImage(rimeC,0,0,W,H);g.globalAlpha=1;
+ }
  function loop(now){
   raf=requestAnimationFrame(loop);size();
   const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;T+=dt;
@@ -625,6 +654,7 @@ const skyFx=(()=>{
   if(rain())doRain(dt);else if(C==='SNOW')doSnow(dt);
   if(C==='THUNDER')doLightning(dt);
   if(G.length)doGlass(dt);
+  if(C==='COLD')doRime();
  }
  document.addEventListener('visibilitychange',()=>{last=0});
  return{set};
