@@ -549,7 +549,7 @@ const snd=(()=>{
   ac=new AC();master=ac.createGain();master.gain.value=muted?0:1;master.connect(ac.destination);
   loading=Promise.all(FILES.map(n=>fetch('sound/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise(ok=>ac.decodeAudioData(b,d=>{bufs[n]=d;ok()},()=>ok()))).catch(()=>{}))).then(apply);
   return loading}
- function set(cat){[want,vol]=cat==='DRIZZLE'?['rain_light',.35]:cat==='RAIN'?['rain',.55]:cat==='THUNDER'?['rain_heavy',.6]:['',0];apply()}
+ function set(cat){[want,vol]=cat==='DRIZZLE'?['rain_light',.3]:cat==='RAIN'?['rain',.4]:cat==='THUNDER'?['rain_heavy',.45]:['',0];apply()}
  function apply(){
   if(!ac)return;if(ac.state==='suspended')ac.resume();
   const now=ac.currentTime;
