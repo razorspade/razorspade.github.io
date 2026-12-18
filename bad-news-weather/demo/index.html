@@ -618,12 +618,12 @@ const skyFx=(()=>{
    o.y+=v*dt;o.x+=v*dt*sl;
    if(o.y>waterY(o.x)){if(z>.3&&R()<(dz?.4:.85))hitWater(o.x,z,dz);o.y=-R()*H*.3-20*D;o.x=R()*(W+H*Math.abs(sl)*1.2)-(sl>0?H*sl:0)}
    if(o.x<-40*D||o.x>W+40*D)continue;
-   const len=(dz?4+z*9:9+z*42)*D*(.85+o.v*.3),wd=(dz?.8+z*1:.75+z*2)*D*(z<.4?1.5:1);
+   const len=(dz?4+z*9:9+z*42)*D*(.85+o.v*.3),wd=(dz?.45+z*.5:.4+z*.9)*D;
    // Regenvorhänge: Helligkeit schwankt langsam über die Breite
    const sheet=.78+.22*Math.sin(o.x/W*5.5+T*.6+Math.sin(T*.23)*2);
    let a=(dz?.26+z*.4:z<.4?.2+z*.4:.38+z*.6)*sheet*lit;
    g.globalAlpha=Math.min(1,a);
-   g.save();g.translate(o.x,o.y);g.rotate(-Math.atan(sl));g.drawImage(streak,-wd*2,-len,wd*4,len);g.restore();
+   g.save();g.translate(o.x,o.y);g.rotate(-Math.atan(sl));g.drawImage(streak,-wd,-len,wd*2,len);g.restore();
   }
   g.globalAlpha=1;
   doWater(dt,dz);
@@ -872,8 +872,8 @@ const skyFx=(()=>{
    const col=(rr,g2,bb)=>{if(!c.soft)return `rgb(${rr},${g2},${bb})`;const p0=c.pts[0],p1=c.pts[Math.min(c.pts.length-1,Math.max(2,Math.floor(c.pts.length*.5)))];
     const dx=p1[0]-p0[0],dy=p1[1]-p0[1],dl=Math.hypot(dx,dy)||1,s=Math.min(1,c.soft/dl);
     const lg=g.createLinearGradient(p0[0],p0[1],p0[0]+dx*s,p0[1]+dy*s);lg.addColorStop(0,`rgba(${rr},${g2},${bb},0)`);lg.addColorStop(.55,`rgba(${rr},${g2},${bb},.35)`);lg.addColorStop(1,`rgba(${rr},${g2},${bb},1)`);return lg};
-   g.strokeStyle=col(r-90,gg-70,255);g.globalAlpha=Math.min(1,I*.22*wd+.03);g.lineWidth=(16*wd+4)*D;g.stroke(path);
-   g.strokeStyle=col(r-30,gg-20,255);g.globalAlpha=Math.min(1,I*.55*wd+.05);g.lineWidth=(5*wd+1.4)*D;g.stroke(path);
+   g.strokeStyle=col(r-90,gg-70,255);g.globalAlpha=Math.min(1,I*.22*wd);g.lineWidth=(16*wd+4)*D;g.stroke(path);
+   g.strokeStyle=col(r-30,gg-20,255);g.globalAlpha=Math.min(1,I*.55*wd);g.lineWidth=(5*wd+1.4)*D;g.stroke(path);
    g.strokeStyle=col(255,255,255);g.globalAlpha=Math.min(1,I*(.6+.4*wd));g.lineWidth=(1.8*wd+.5)*D;g.stroke(path)}
   g.globalCompositeOperation='source-over';g.globalAlpha=1;
  }
@@ -894,7 +894,7 @@ const skyFx=(()=>{
    if(e.st.length>2)litClouds(W-e.x,e.y+H*.08,e.rad*.7,I*.5,e.tint);return}
   // Erdblitz / Spinnenblitz: Kanal + kurzer Gesamtschein, Kanal bleibt kurz nachleuchtend sichtbar
   g.globalAlpha=I*.10*(1-far*.5);g.fillStyle='#fff';g.fillRect(0,0,W,H);g.globalAlpha=1;
-  drawChannel(e,Math.max(I,.12*Math.exp(-e.t*3)));
+  if(I>.2)drawChannel(e,I);
  }
  // Raureif bei Kälte (wie in der App mit Foto-Himmel): Eisblumen von den Rändern, beschlagener Rand, Reifkörner
  let rimeC=null,rimeKey='';
