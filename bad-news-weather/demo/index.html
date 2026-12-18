@@ -16,7 +16,7 @@ b,.m{font-weight:500}
 </head>
 <body>
 <style>
-.sky{position:fixed;inset:0;z-index:-1;overflow:hidden;background:linear-gradient(180deg,#3a4556 0%,#4b5668 35%,#2c3546 75%,#1a2130 100%);transition:background 1s}
+.sky{position:fixed;left:0;right:0;bottom:0;height:100vh;height:100lvh;z-index:-1;overflow:hidden;background:linear-gradient(180deg,#3a4556 0%,#4b5668 35%,#2c3546 75%,#1a2130 100%);transition:background 1s}
 .sky.clear{background:linear-gradient(180deg,#1f5fa8 0%,#3f86c9 45%,#6aa7d8 100%)}
 .sky.night{background:linear-gradient(180deg,#05070f 0%,#101a33 55%,#1c2742 100%)}
 .sky canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .8s}
@@ -503,7 +503,7 @@ const photoSky=(()=>{
   need.forEach((n,i)=>m[n]=ims[i]);
   S=m;cv.classList.add('on');if(!raf)loop();
  }
- function size(){const d=Math.min(devicePixelRatio||1,2);const w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}}
+ function size(){const d=Math.min(devicePixelRatio||1,2),b=$('sky');const w=Math.round(b.clientWidth*d),h=Math.round(b.clientHeight*d);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}}
  function shade(cx,cy,r,ph){
   const lit=moonLit(ph);if(lit>.985)return;
   const wax=ph<.5,k=Math.cos(2*Math.PI*ph),a=r*Math.abs(k),D=Math.ceil(2*r+4);
@@ -559,7 +559,7 @@ const skyFx=(()=>{
   const m={RAIN:60,THUNDER:70,DRIZZLE:44}[C]||0;
   G=Array.from({length:m},()=>{const o=newG();o.a=R()*o.l;return o});SPL=[];waterLv=-1;bolts=[];flash=0;
  }
- function size(){D=Math.min(devicePixelRatio||1,2);const w=Math.round(innerWidth*D),h=Math.round(innerHeight*D);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;W=w;H=h;setup()}}
+ function size(){D=Math.min(devicePixelRatio||1,2);const b=$('sky'),w=Math.round(b.clientWidth*D),h=Math.round(b.clientHeight*D);if(cv.width!==w||cv.height!==h){const first=!W;cv.width=w;cv.height=h;W=w;H=h;if(first)setup()}}
  function set(cat){if(cat===C)return;C=cat;size();setup();if(!raf){last=0;raf=requestAnimationFrame(loop)}}
  function doRain(dt){
   const dz=C==='DRIZZLE',speed=(dz?480:1150)*D,sl=.12;g.lineCap='round';
@@ -579,8 +579,7 @@ const skyFx=(()=>{
  const waterY=x=>H-waterLv+Math.sin(x/D*.012+T*1.6)*1.6*D+Math.sin(x/D*.031-T*2.3)*.9*D;
  function doWater(dt,dz){
   const maxLv=(dz?12:C==='THUNDER'?26:22)*D;
-  if(waterLv<0)waterLv=maxLv*.55;
-  waterLv=Math.min(maxLv,waterLv+dt*maxLv/30);
+  waterLv=maxLv;
   const top=H-waterLv-4*D,gr=g.createLinearGradient(0,top,0,H);
   gr.addColorStop(0,'rgba(184,212,238,.25)');gr.addColorStop(.35,'rgba(92,124,152,.42)');gr.addColorStop(1,'rgba(28,44,60,.62)');
   const step=8*D,path=new Path2D();path.moveTo(0,H);
