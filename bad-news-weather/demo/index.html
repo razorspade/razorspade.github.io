@@ -666,13 +666,28 @@ const skyFx=(()=>{
   for(const p of CROWN){g.globalAlpha=.55;g.beginPath();g.arc(p.x,p.y,p.r,0,7);g.fill()}
   g.globalAlpha=1;
  }
+ // Perlspur hinter rutschenden Tropfen: feuchter Streifen + winzige Perlen, verblassen langsam
+ let BEADS=[],STREAK=[];
+ function doTrails(dt){
+  g.strokeStyle='#dcebfa';g.lineCap='round';
+  STREAK=STREAK.filter(s=>(s.a+=dt)<3.2).slice(-360);
+  for(const s of STREAK){g.globalAlpha=(1-s.a/3.2)*.07;g.lineWidth=s.w;g.beginPath();g.moveTo(s.x0,s.y0);g.lineTo(s.x1,s.y1);g.stroke()}
+  BEADS=BEADS.filter(b=>(b.a+=dt)<b.l).slice(-260);
+  for(const b of BEADS){g.globalAlpha=Math.min(1,(b.l-b.a)/1.5)*.55;g.drawImage(drop,b.x-b.r,b.y-b.r,b.r*2,b.r*2)}
+  g.globalAlpha=1;
+ }
  function doGlass(dt){
+  doTrails(dt);
   for(let i=0;i<G.length;i++){const o=G[i];o.a+=dt;
    if(o.a>o.l){G[i]=newG();continue}
    // Tropfen läuft bis ins Wasser und fließt dort hinein
    if(WN&&o.y+o.r*.8>=waterY(o.x)){mergeDrop(o.x,o.r);G[i]=newG();continue}
    if(o.v===0&&o.r>4.6*D&&o.a>1.2&&R()<dt*.35)o.v=30*D;
-   if(o.v>0){o.v=Math.min(260*D,Math.max(5*D,o.v+(R()-.35)*900*D*dt));o.y+=o.v*dt;o.x+=(R()-.5)*14*D*dt;o.a=Math.min(o.a,o.l-1)}
+   if(o.v>0){o.v=Math.min(260*D,Math.max(5*D,o.v+(R()-.35)*900*D*dt));const ox=o.x,oy=o.y;o.y+=o.v*dt;o.x+=(R()-.5)*14*D*dt;o.a=Math.min(o.a,o.l-1);
+    STREAK.push({x0:ox,y0:oy-o.r*.6,x1:o.x,y1:o.y-o.r*.6,w:o.r*.55,a:0});
+    o.dist=(o.dist||0)+(o.y-oy);let gap=(7+R()*7)*D;
+    while(o.dist>gap){o.dist-=gap;BEADS.push({x:o.x+(R()-.5)*o.r*.8,y:o.y-o.r*1.4-o.dist,r:(.5+R()*.9)*D,a:0,l:2.5+R()*3.5});gap=(7+R()*7)*D}
+    if(R()<dt*2.5)BEADS.push({x:o.x,y:o.y-o.r*1.8,r:(1.2+R()*1.4)*D,a:0,l:3+R()*4})}
    const fade=Math.max(0,Math.min(1,o.a/.6,(o.l-o.a)/1.2));if(fade<=0)continue;
    const st=o.v>0?1+Math.min(.6,o.v/(200*D)):1;g.globalAlpha=fade;g.drawImage(drop,o.x-o.r,o.y-o.r*st,o.r*2,o.r*(1+st))}
   g.globalAlpha=1;
