@@ -689,7 +689,7 @@ const skyFx=(()=>{
   g.strokeStyle='#dcebfa';g.lineCap='butt';g.lineJoin='round';
   // Film je Tropfen als zusammenhängende Linie; Perlen entstehen zu zufälligen Zeiten, der Film verblasst gleichmäßig
   for(const [id,tr] of FILM){
-   for(const f of tr){f.a+=dt;if(!f.done&&f.a>=f.brk){f.done=1;if(R()<f.p)BEADS.push({x:f.x+(R()-.5)*f.w*.8,y:f.y+(R()-.5)*D,r:beadSize(),a:0,l:7+R()*9})}}
+   for(const f of tr){f.a+=dt;if(!f.done&&f.a>=f.brk){f.done=1;if(R()<f.p){const fresh=Math.max(0,1-f.brk/.6);BEADS.push({x:f.x+(R()-.5)*f.w*.8,y:f.y+(R()-.5)*D,r:Math.max(beadSize(),f.dr*(.12+.2*fresh)*(.7+R()*.6)),a:0,l:7+R()*9})}}}
    while(tr.length&&tr[0].a>=FILM_LIFE)tr.shift();
    if(!tr.length){FILM.delete(id);continue}
    // Film nur stückweise sichtbar (reißt ab), sehr dünn; als Pfadstücke ohne Überlappung
@@ -698,12 +698,12 @@ const skyFx=(()=>{
     if(!tr[s].v){s++;continue}
     let e=s;while(e<tr.length-1&&tr[e+1].v&&e-s<8)e++;
     if(e>s){const life=Math.max(0,1-tr[Math.floor((s+e)/2)].a/FILM_LIFE);
-     g.globalAlpha=.09*life;g.lineWidth=Math.max(.5*D,tr[s].w*life);g.beginPath();g.moveTo(tr[s].x,tr[s].y);for(let k=s+1;k<=e;k++)g.lineTo(tr[k].x,tr[k].y);g.stroke()}
+     g.globalAlpha=.2*Math.sqrt(life);g.lineWidth=Math.max(.7*D,tr[s].w*(.5+.5*life));g.beginPath();g.moveTo(tr[s].x,tr[s].y);for(let k=s+1;k<=e;k++)g.lineTo(tr[k].x,tr[k].y);g.stroke()}
     s=e+1}
   }
   // Perlen: Lichtpunkt + dunkler Rand (Sprite), werden beim Eintrocknen kleiner
   BEADS=BEADS.filter(b=>(b.a+=dt)<b.l).slice(-700);
-  for(const b of BEADS){const k=b.a/b.l,r=b.r*(1-k*.5);g.globalAlpha=Math.min(1,(b.l-b.a)/2)*(.35+Math.min(.45,r/D*.25));g.drawImage(drop,b.x-r,b.y-r,r*2,r*2)}
+  for(const b of BEADS){const k=b.a/b.l,r=b.r*(.3+.7*Math.pow(1-k,1.6));g.globalAlpha=Math.min(1,(b.l-b.a)/2)*(.35+Math.min(.45,r/D*.25));g.drawImage(drop,b.x-r,b.y-r,r*2,r*2)}
   g.globalAlpha=1;
  }
  let filmId=0;
@@ -725,7 +725,7 @@ const skyFx=(()=>{
     const n=Math.max(1,Math.round((o.y-oy)/(1.6*D)));
     for(let k=1;k<=n;k++){const yy=oy+(o.y-oy)*k/n;
      if(R()<.06)o.neck=!o.neck;
-     (FILM.get(o.id)||(FILM.set(o.id,[]),FILM.get(o.id))).push({id:o.id,x:o.x-(Math.sin(o.ph)*.5)*D+(R()-.5)*.6*D,y:yy-o.r*.8,w:o.r*.22,a:0,brk:.04+R()*R()*1.4,p:.07+o.dens*.26,v:o.neck?1:0})}
+     (FILM.get(o.id)||(FILM.set(o.id,[]),FILM.get(o.id))).push({id:o.id,x:o.x-(Math.sin(o.ph)*.5)*D+(R()-.5)*.6*D,y:yy-o.r*.8,w:o.r*.34,a:0,brk:.04+R()*R()*1.4,p:.07+o.dens*.26,v:o.neck?1:0,dr:o.r})}
     // Tropfen verliert dabei etwas Wasser und sammelt Perlen auf seinem Weg ein
     o.r=Math.max(2.6*D,o.r-(o.y-oy)*.004);
     for(let k=BEADS.length-1;k>=0;k--){const b=BEADS[k];if(Math.abs(b.x-o.x)<o.r&&b.y>o.y-o.r&&b.y<o.y+o.r){o.r=Math.min(9*D,o.r+b.r*.15);BEADS.splice(k,1)}}
