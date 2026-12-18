@@ -552,7 +552,7 @@ const skyFx=(()=>{
   q.fillStyle='rgba(255,255,255,.9)';q.beginPath();q.ellipse(S*.37,S*.28,S*.07,S*.06,0,0,7);q.fill()});
  const rain=()=>C==='RAIN'||C==='DRIZZLE'||C==='THUNDER';
  const dropR=()=>{const k=R();return(C==='DRIZZLE'?1.6+k*k*3.5:2.2+k*k*6.5)*D};
- const newG=()=>({x:R()*W,y:R()*H*.95,r:dropR(),l:5+R()*9,a:0,v:0});
+ const newG=()=>({x:R()*W,y:R()*(H-(waterLv||22*D)-14*D),r:dropR(),l:5+R()*9,a:0,v:0});
  function setup(){
   const n={RAIN:170,THUNDER:200,DRIZZLE:90,SNOW:130}[C]||0;
   P=Array.from({length:n},()=>({x:R()*W,y:R()*H,z:R(),v:.6+R()*.8,p:R()*6.28,g:H*(.72+R()*.3)}));
@@ -591,6 +591,10 @@ const skyFx=(()=>{
  // weicher Stoß: Mulde in der Mitte, Wulst daneben (Summe ~0, damit der Pegel nicht wandert)
  const KER=[-.18,-.32,-.12,.45,.95,1,.95,.45,-.12,-.32,-.18];
  function kick(i,s){for(let k=0;k<KER.length;k++){const j=i+k-5;if(j>0&&j<WN-1)wv[j]+=s*KER[k]}}
+ function mergeDrop(x,r){
+  const i=Math.round(x/(WCELL*D));if(i<1||i>=WN-1)return;
+  kick(i,(6+r/D*2.2)*D);SPL.push({x,a:0,r:1});
+ }
  function hitWater(x,z,dz){
   if(!WN)return;const i=Math.round(x/(WCELL*D));if(i<1||i>=WN-1)return;
   kick(i,(dz?8:14+z*22)*(wild()?1.5:1)*D);
@@ -621,10 +625,17 @@ const skyFx=(()=>{
   const top=minY-2*D;
   // Wasserkörper: oben spiegelt der helle Himmel, nach unten tiefer und dunkler
   const gr=g.createLinearGradient(0,top,0,H);
-  gr.addColorStop(0,'rgba(196,220,240,.34)');gr.addColorStop(.18,'rgba(120,152,180,.42)');gr.addColorStop(.6,'rgba(52,78,102,.58)');gr.addColorStop(1,'rgba(14,24,36,.78)');
+  gr.addColorStop(0,'rgba(196,220,240,.22)');gr.addColorStop(.18,'rgba(110,142,170,.34)');gr.addColorStop(.6,'rgba(52,78,102,.58)');gr.addColorStop(1,'rgba(14,24,36,.78)');
   const body=new Path2D();body.moveTo(0,H);ys.forEach((y,i)=>body.lineTo(i*step,y));body.lineTo(W,H);body.closePath();
   g.fillStyle=gr;g.fill(body);
   g.save();g.clip(body);
+  // Spiegelbild des Himmels: gekippt, in Streifen leicht seitlich versetzt (Wellen), oben stärker (Fresnel)
+  const src=$('sky').querySelector('canvas');
+  if(src&&src.width){const base=H-waterLv,depth=H-top,strip=2*D;
+   for(let y=top;y<H;y+=strip){const dy=y-base,sy=base-dy-strip,off=Math.sin(y/D*.35+T*2.4)*(1.5+dy/D*.12)*D+cellAt(W/2)*.2;
+    const k=Math.max(0,Math.min(1,(y-top)/depth));g.globalAlpha=.42*(1-k*.75);
+    if(sy>=0)g.drawImage(src,0,sy*src.height/H,src.width,strip*src.height/H,off,y,W,strip)}
+   g.globalAlpha=1}
   // Lichtbänder im Wasser (wandern langsam), Reflex des Himmels
   g.globalCompositeOperation='lighter';
   for(let k=0;k<3;k++){const yy=top+(4+k*5)*D+Math.sin(T*(.7+k*.3)+k)*1.5*D;
@@ -657,8 +668,10 @@ const skyFx=(()=>{
  }
  function doGlass(dt){
   for(let i=0;i<G.length;i++){const o=G[i];o.a+=dt;
-   if(o.a>o.l||o.y-o.r>H){G[i]=newG();continue}
-   if(o.v===0&&o.r>5.2*D&&o.a>1.5&&R()<dt*.25)o.v=30*D;
+   if(o.a>o.l){G[i]=newG();continue}
+   // Tropfen läuft bis ins Wasser und fließt dort hinein
+   if(WN&&o.y+o.r*.8>=waterY(o.x)){mergeDrop(o.x,o.r);G[i]=newG();continue}
+   if(o.v===0&&o.r>4.6*D&&o.a>1.2&&R()<dt*.35)o.v=30*D;
    if(o.v>0){o.v=Math.min(260*D,Math.max(5*D,o.v+(R()-.35)*900*D*dt));o.y+=o.v*dt;o.x+=(R()-.5)*14*D*dt;o.a=Math.min(o.a,o.l-1)}
    const fade=Math.max(0,Math.min(1,o.a/.6,(o.l-o.a)/1.2));if(fade<=0)continue;
    const st=o.v>0?1+Math.min(.6,o.v/(200*D)):1;g.globalAlpha=fade;g.drawImage(drop,o.x-o.r,o.y-o.r*st,o.r*2,o.r*(1+st))}
