@@ -557,7 +557,7 @@ const skyFx=(()=>{
   const n={RAIN:170,THUNDER:200,DRIZZLE:90,SNOW:130}[C]||0;
   P=Array.from({length:n},()=>({x:R()*W,y:R()*H,z:R(),v:.6+R()*.8,p:R()*6.28,g:H*(.72+R()*.3)}));
   const m={RAIN:60,THUNDER:70,DRIZZLE:44}[C]||0;
-  G=Array.from({length:m},()=>{const o=newG();o.a=R()*o.l;return o});SPL=[];waterLv=-1;bolts=[];flash=0;
+  G=Array.from({length:m},()=>{const o=newG();o.a=R()*o.l;return o});SPL=[];WN=0;bolts=[];flash=0;
  }
  function size(){D=Math.min(devicePixelRatio||1,2);const b=$('sky'),w=Math.round(b.clientWidth*D),h=Math.round(b.clientHeight*D);if(cv.width!==w||cv.height!==h){const first=!W;cv.width=w;cv.height=h;W=w;H=h;if(first)setup()}}
  function set(cat){if(cat===C)return;C=cat;size();setup();if(!raf){last=0;raf=requestAnimationFrame(loop)}}
@@ -566,7 +566,7 @@ const skyFx=(()=>{
   for(const o of P){
    const z=o.z,len=(dz?5+z*5:10+z*26)*D,v=speed*o.v*(.55+z*.6);
    o.y+=v*dt;o.x-=v*dt*sl;
-   if(o.y>waterY(o.x)){if(z>.45&&R()<(dz?.35:.8))SPL.push({x:o.x,a:0});o.y=-len-R()*H*.25;o.x=R()*(W+H*sl)}
+   if(o.y>waterY(o.x)){if(z>.3&&R()<(dz?.4:.85))hitWater(o.x,z,dz);o.y=-len-R()*H*.25;o.x=R()*(W+H*sl)}
    const a=(dz?50+z*70:35+z*120)/255;g.strokeStyle=z>.6?'#ddeeff':'#b4cce2';g.lineWidth=(dz?1.1+z*.6:.8+z*1.6)*D;
    g.globalAlpha=a/3;g.beginPath();g.moveTo(o.x+len*sl,o.y-len);g.lineTo(o.x+len*sl*.45,o.y-len*.45);g.stroke();
    g.globalAlpha=a;g.beginPath();g.moveTo(o.x+len*sl*.45,o.y-len*.45);g.lineTo(o.x,o.y);g.stroke();
@@ -574,22 +574,85 @@ const skyFx=(()=>{
   g.globalAlpha=1;
   doWater(dt,dz);
  }
- // Wasser sammelt sich am unteren Bildschirmrand (statt Pfützen am Boden – hinten ist ja Himmel)
- let waterLv=-1;
- const waterY=x=>H-waterLv+Math.sin(x/D*.012+T*1.6)*1.6*D+Math.sin(x/D*.031-T*2.3)*.9*D;
+ // Wasser am unteren Bildschirmrand: Wellenfeld (Tropfen erzeugen Wellen, die weiterlaufen),
+ // Grunddünung, Glanzlichter auf den Kämmen, hochspritzende Tröpfchen; bei Gewitter Böen, Schwappen und Schaum
+ let waterLv=0,WN=0,wh=new Float32Array(0),wv=new Float32Array(0),wacc=0,CROWN=[],gust=0,gustT=0;
+ const WCELL=4;
+ const wild=()=>C==='THUNDER';
+ function waterInit(){WN=Math.ceil(W/(WCELL*D))+3;wh=new Float32Array(WN);wv=new Float32Array(WN);CROWN=[];SPL=[]}
+ function swell(x){
+  const k=x/D,A=wild()?(3.2+2.2*gust):C==='DRIZZLE'?.8:1.5;
+  let y=Math.sin(k*.011+T*1.5)*A+Math.sin(k*.027-T*2.2)*A*.55+Math.sin(k*.063+T*3.1)*A*.22;
+  if(wild()){y+=Math.sin(k*.004+T*.9)*7*(x/W-.5)*2*(.6+gust); y+=Math.sin(k*.09-T*5.3)*A*.18}
+  return y*D;
+ }
+ function cellAt(x){const f=x/(WCELL*D);const i=Math.max(0,Math.min(WN-2,Math.floor(f)));const u=Math.min(1,Math.max(0,f-i));return wh[i]*(1-u)+wh[i+1]*u}
+ const waterY=x=>H-waterLv+swell(x)+cellAt(x);
+ // weicher Stoß: Mulde in der Mitte, Wulst daneben (Summe ~0, damit der Pegel nicht wandert)
+ const KER=[-.18,-.32,-.12,.45,.95,1,.95,.45,-.12,-.32,-.18];
+ function kick(i,s){for(let k=0;k<KER.length;k++){const j=i+k-5;if(j>0&&j<WN-1)wv[j]+=s*KER[k]}}
+ function hitWater(x,z,dz){
+  if(!WN)return;const i=Math.round(x/(WCELL*D));if(i<1||i>=WN-1)return;
+  kick(i,(dz?8:14+z*22)*(wild()?1.5:1)*D);
+  SPL.push({x,a:0,r:z});
+  if(z>.72&&!dz&&R()<.6){
+   const n=wild()?2+Math.floor(R()*2):1+Math.floor(R()*2),y0=waterY(x);
+   for(let k=0;k<n;k++)CROWN.push({x,y:y0,vx:(R()-.5)*90*D,vy:-(50+R()*70*z)*D*(wild()?1.25:1),r:(.5+R()*.6)*D})}
+ }
+ function waterStep(dt){
+  // Wellengleichung auf festen Schritten (stabil)
+  wacc+=dt;const h=1/90,c2=1100,damp=wild()?.986:.982;
+  while(wacc>=h){wacc-=h;
+   wh[0]=wh[1];wh[WN-1]=wh[WN-2];
+   for(let i=1;i<WN-1;i++)wv[i]+=(wh[i-1]+wh[i+1]-2*wh[i])*c2*h - wh[i]*30*h;
+   // Zähigkeit: glättet kurze Zacken
+   for(let i=1;i<WN-1;i++)wv[i]+=(wv[i-1]+wv[i+1]-2*wv[i])*.22;
+   for(let i=1;i<WN-1;i++){wv[i]*=damp;wh[i]+=wv[i]*h;wh[i]=Math.max(-14*D,Math.min(14*D,wh[i]))}}
+  if(wild()){gustT-=dt;if(gustT<=0){gustT=2+R()*4;gust=R()}
+   // Wind peitscht die Oberfläche
+   if(R()<dt*14){kick(1+Math.floor(R()*(WN-2)),(R()-.3)*30*D*(.4+gust))}}
+ }
  function doWater(dt,dz){
-  const maxLv=(dz?12:C==='THUNDER'?26:22)*D;
-  waterLv=maxLv;
-  const top=H-waterLv-4*D,gr=g.createLinearGradient(0,top,0,H);
-  gr.addColorStop(0,'rgba(184,212,238,.25)');gr.addColorStop(.35,'rgba(92,124,152,.42)');gr.addColorStop(1,'rgba(28,44,60,.62)');
-  const step=8*D,path=new Path2D();path.moveTo(0,H);
-  for(let x=0;x<=W+step;x+=step)path.lineTo(x,waterY(x));
-  path.lineTo(W,H);path.closePath();g.fillStyle=gr;g.fill(path);
-  const line=new Path2D();line.moveTo(0,waterY(0));for(let x=step;x<=W+step;x+=step)line.lineTo(x,waterY(x));
-  g.strokeStyle='#e8f4ff';g.globalAlpha=.47;g.lineWidth=1.2*D;g.stroke(line);
-  g.lineWidth=D;
-  SPL=SPL.filter(s=>(s.a+=dt)<.45).slice(-40);
-  for(const s of SPL){const k=s.a/.45,rr=(1.5+k*8)*D,sy=waterY(s.x)+2*D;g.globalAlpha=(1-k)*.47;g.beginPath();g.ellipse(s.x,sy,rr,rr*.22,0,0,7);g.stroke()}
+  if(WN!==Math.ceil(W/(WCELL*D))+3)waterInit();
+  waterLv=(dz?13:wild()?30:22)*D;
+  waterStep(dt);
+  const step=WCELL*D,ys=[];for(let x=0;x<=W+step;x+=step)ys.push(waterY(x));
+  let minY=H;for(const y of ys)minY=Math.min(minY,y);
+  const top=minY-2*D;
+  // Wasserkörper: oben spiegelt der helle Himmel, nach unten tiefer und dunkler
+  const gr=g.createLinearGradient(0,top,0,H);
+  gr.addColorStop(0,'rgba(196,220,240,.34)');gr.addColorStop(.18,'rgba(120,152,180,.42)');gr.addColorStop(.6,'rgba(52,78,102,.58)');gr.addColorStop(1,'rgba(14,24,36,.78)');
+  const body=new Path2D();body.moveTo(0,H);ys.forEach((y,i)=>body.lineTo(i*step,y));body.lineTo(W,H);body.closePath();
+  g.fillStyle=gr;g.fill(body);
+  g.save();g.clip(body);
+  // Lichtbänder im Wasser (wandern langsam), Reflex des Himmels
+  g.globalCompositeOperation='lighter';
+  for(let k=0;k<3;k++){const yy=top+(4+k*5)*D+Math.sin(T*(.7+k*.3)+k)*1.5*D;
+   const lg=g.createLinearGradient(0,0,W,0),o=(T*(.05+k*.02)+k*.3)%1;
+   lg.addColorStop(0,'rgba(255,255,255,0)');lg.addColorStop(Math.max(0,o-.15),'rgba(255,255,255,0)');lg.addColorStop(o,'rgba(220,236,255,.10)');lg.addColorStop(Math.min(1,o+.15),'rgba(255,255,255,0)');lg.addColorStop(1,'rgba(255,255,255,0)');
+   g.fillStyle=lg;g.fillRect(0,yy,W,1.4*D)}
+  if(flash>0){g.fillStyle='rgba(200,215,255,.35)';g.globalAlpha=Math.min(1,flash*2*(flashAge<.4?1:0));g.fillRect(0,top,W,H-top);g.globalAlpha=1}
+  g.globalCompositeOperation='source-over';
+  g.restore();
+  // Oberkante: Meniskus + Glanz auf Wellenkämmen (wo die Fläche zum Licht kippt)
+  const line=new Path2D();ys.forEach((y,i)=>i?line.lineTo(i*step,y):line.moveTo(0,y));
+  g.strokeStyle='#eaf5ff';g.globalAlpha=.55;g.lineWidth=1.1*D;g.stroke(line);
+  g.globalAlpha=.12;g.lineWidth=3*D;g.translate(0,2.2*D);g.stroke(line);g.translate(0,-2.2*D);
+  g.lineWidth=1.6*D;g.lineCap='round';
+  for(let i=1;i<ys.length-1;i++){const sl=(ys[i+1]-ys[i-1])/(2*step);
+   if(sl<-.12){g.globalAlpha=Math.min(.85,(-sl-.12)*3);g.beginPath();g.moveTo((i-.5)*step,ys[i]-.6*D);g.lineTo((i+.5)*step,ys[i+1]-.6*D);g.stroke()}}
+  // Schaum bei Gewitter auf den höchsten Kämmen
+  if(wild()){g.fillStyle='#f4f9ff';
+   for(let i=2;i<ys.length-2;i++){if(ys[i]<ys[i-1]&&ys[i]<ys[i+1]&&ys[i]<H-waterLv-2*D){
+    for(let k=0;k<4;k++){g.globalAlpha=.25+.3*((i*7+k*3)%5)/5;g.beginPath();g.arc(i*step+(k-1.5)*2.2*D,ys[i]+((k*5)%3)*D,(.8+(k%2)*.6)*D,0,7);g.fill()}}}}
+  // Ringe, wo Tropfen einschlagen
+  g.strokeStyle='#e8f4ff';g.lineWidth=.9*D;
+  SPL=SPL.filter(s=>(s.a+=dt)<.5).slice(-40);
+  for(const s of SPL){const k=s.a/.5,rr=(1.2+k*7)*D,sy=waterY(s.x)+1.5*D;g.globalAlpha=(1-k)*.4;g.beginPath();g.ellipse(s.x,sy,rr,rr*.2,0,0,7);g.stroke()}
+  // hochspritzende Tröpfchen
+  g.fillStyle='#e6f2ff';
+  CROWN=CROWN.filter(p=>{p.vy+=900*D*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.vy>0&&p.y>waterY(p.x)){const i=Math.round(p.x/(WCELL*D));if(i>0&&i<WN-1)wv[i]+=8*D;return false}return true}).slice(-120);
+  for(const p of CROWN){g.globalAlpha=.55;g.beginPath();g.arc(p.x,p.y,p.r,0,7);g.fill()}
   g.globalAlpha=1;
  }
  function doGlass(dt){
