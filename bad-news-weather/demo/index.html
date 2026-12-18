@@ -554,22 +554,35 @@ const skyFx=(()=>{
  const dropR=()=>{const k=R();return(C==='DRIZZLE'?1.6+k*k*3.5:2.2+k*k*6.5)*D};
  const newG=()=>({x:R()*W,y:R()*(H-(waterLv||22*D)-14*D),r:dropR(),l:5+R()*9,a:0,v:0});
  function setup(){
-  const n={RAIN:170,THUNDER:200,DRIZZLE:90,SNOW:130}[C]||0;
-  P=Array.from({length:n},()=>({x:R()*W,y:R()*H,z:R(),v:.6+R()*.8,p:R()*6.28,g:H*(.72+R()*.3)}));
+  const n={RAIN:260,THUNDER:300,DRIZZLE:150,SNOW:220}[C]||0;
+  // Tiefe: viele ferne, weniger nahe Teilchen
+  P=Array.from({length:n},()=>{const u=R();return{x:R()*W,y:R()*H,z:u<.55?R()*.4:u<.88?.4+R()*.4:.8+R()*.2,v:.75+R()*.5,p:R()*6.28,f:.6+R()*1.2,s:R()*6.28,sp:(R()-.5)*2,k:Math.floor(R()*3)}});
+  wind=windGoal=C==='THUNDER'?.3:C==='SNOW'?.15:.14;pile=null;
   const m={RAIN:60,THUNDER:70,DRIZZLE:44}[C]||0;
   G=Array.from({length:m},()=>{const o=newG();o.a=R()*o.l;return o});SPL=[];WN=0;bolts=[];flash=0;
  }
  function size(){D=Math.min(devicePixelRatio||1,2);const b=$('sky'),w=Math.round(b.clientWidth*D),h=Math.round(b.clientHeight*D);if(cv.width!==w||cv.height!==h){const first=!W;cv.width=w;cv.height=h;W=w;H=h;if(first)setup()}}
  function set(cat){if(cat===C)return;C=cat;size();setup();if(!raf){last=0;raf=requestAnimationFrame(loop)}}
+ // Regen: Schlieren mit Bewegungsunschärfe (Kopf hell, Schweif verlaufend), drei Tiefen mit Parallaxe,
+ // Wind in Böen (Neigung ändert sich weich), leichte Regenvorhänge, Blitz erhellt die Tropfen
+ const streak=sprite(96,(q,S)=>{const w=8,x0=(S-w)/2;for(let y=0;y<S;y++){const a=Math.pow(y/S,1.7);
+   const gr=q.createLinearGradient(x0,0,x0+w,0);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(.5,`rgba(255,255,255,${a})`);gr.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=gr;q.fillRect(x0,y,w,1)}});
+ let wind=.14,windGoal=.14,windT=0;
+ function windStep(dt){windT-=dt;if(windT<=0){windT=3+R()*4;const b=C==='THUNDER'?.3:C==='SNOW'?.15:C==='DRIZZLE'?.08:.14;windGoal=b*(.5+R()*1.1)*(R()<.12?-1:1)}wind+=(windGoal-wind)*Math.min(1,dt*.8)}
  function doRain(dt){
-  const dz=C==='DRIZZLE',speed=(dz?480:1150)*D,sl=.12;g.lineCap='round';
+  const dz=C==='DRIZZLE';windStep(dt);
+  const lit=flash>0&&flashAge<.5?1+flash*1.6:1;
   for(const o of P){
-   const z=o.z,len=(dz?5+z*5:10+z*26)*D,v=speed*o.v*(.55+z*.6);
-   o.y+=v*dt;o.x-=v*dt*sl;
-   if(o.y>waterY(o.x)){if(z>.3&&R()<(dz?.4:.85))hitWater(o.x,z,dz);o.y=-len-R()*H*.25;o.x=R()*(W+H*sl)}
-   const a=(dz?50+z*70:35+z*120)/255;g.strokeStyle=z>.6?'#ddeeff':'#b4cce2';g.lineWidth=(dz?1.1+z*.6:.8+z*1.6)*D;
-   g.globalAlpha=a/3;g.beginPath();g.moveTo(o.x+len*sl,o.y-len);g.lineTo(o.x+len*sl*.45,o.y-len*.45);g.stroke();
-   g.globalAlpha=a;g.beginPath();g.moveTo(o.x+len*sl*.45,o.y-len*.45);g.lineTo(o.x,o.y);g.stroke();
+   const z=o.z,v=(dz?380+z*420:780+z*1050)*D*o.v,sl=wind*(.85+z*.3);
+   o.y+=v*dt;o.x+=v*dt*sl;
+   if(o.y>waterY(o.x)){if(z>.3&&R()<(dz?.4:.85))hitWater(o.x,z,dz);o.y=-R()*H*.3-20*D;o.x=R()*(W+H*Math.abs(sl)*1.2)-(sl>0?H*sl:0)}
+   if(o.x<-40*D||o.x>W+40*D)continue;
+   const len=(dz?4+z*9:9+z*42)*D*(.85+o.v*.3),wd=(dz?.8+z*1:.75+z*2)*D*(z<.4?1.5:1);
+   // Regenvorhänge: Helligkeit schwankt langsam über die Breite
+   const sheet=.78+.22*Math.sin(o.x/W*5.5+T*.6+Math.sin(T*.23)*2);
+   let a=(dz?.26+z*.4:z<.4?.2+z*.4:.38+z*.6)*sheet*lit;
+   g.globalAlpha=Math.min(1,a);
+   g.save();g.translate(o.x,o.y);g.rotate(-Math.atan(sl));g.drawImage(streak,-wd*2,-len,wd*4,len);g.restore();
   }
   g.globalAlpha=1;
   doWater(dt,dz);
@@ -669,21 +682,20 @@ const skyFx=(()=>{
  // Spur hinter rutschenden Tropfen, wie auf echtem Glas:
  // zuerst ein dünner Wasserfilm, der nach kurzer Zeit in einzelne, unregelmäßig verteilte Perlen zerfällt
  // (mal dicht, mal Lücken, meist winzig, selten größer). Perlen trocknen langsam ein; ein nachfolgender Tropfen sammelt sie auf.
- let BEADS=[],FILM=[];
+ let BEADS=[],FILM=new Map();const FILM_LIFE=2.6;
  function beadSize(){const u=R();return (u<.7?.35+R()*.45:u<.95?.8+R()*.6:1.4+R()*.9)*D}
  function doTrails(dt){
   // Film: schmal, kurzlebig; zerfällt Punkt für Punkt in Perlen
-  g.strokeStyle='#dcebfa';g.lineCap='round';
-  for(const f of FILM){f.a+=dt}
-  const keep=[];
-  for(const f of FILM){
-   if(f.a>=f.brk){ if(R()<f.p)BEADS.push({x:f.x+(R()-.5)*f.w*.8,y:f.y+(R()-.5)*D,r:beadSize(),a:0,l:7+R()*9}); continue }
-   keep.push(f);
+  g.strokeStyle='#dcebfa';g.lineCap='butt';g.lineJoin='round';
+  // Film je Tropfen als zusammenhängende Linie; Perlen entstehen zu zufälligen Zeiten, der Film verblasst gleichmäßig
+  for(const [id,tr] of FILM){
+   for(const f of tr){f.a+=dt;if(!f.done&&f.a>=f.brk){f.done=1;if(R()<f.p)BEADS.push({x:f.x+(R()-.5)*f.w*.8,y:f.y+(R()-.5)*D,r:beadSize(),a:0,l:7+R()*9})}}
+   while(tr.length&&tr[0].a>=FILM_LIFE)tr.shift();
+   if(!tr.length){FILM.delete(id);continue}
+   // in Stücken als ein Pfad zeichnen (keine Überlappung an den Gelenken)
+   for(let s=0;s<tr.length-1;s+=8){const e=Math.min(tr.length-1,s+8),life=1-tr[Math.floor((s+e)/2)].a/FILM_LIFE;
+    g.globalAlpha=.13*Math.sqrt(Math.max(0,life));g.lineWidth=Math.max(.7*D,tr[s].w*(.4+.6*life));g.beginPath();g.moveTo(tr[s].x,tr[s].y);for(let k=s+1;k<=e;k++)g.lineTo(tr[k].x,tr[k].y);g.stroke()}
   }
-  FILM=keep.slice(-900);
-  for(let k=1;k<FILM.length;k++){const a=FILM[k-1],b=FILM[k];if(a.id!==b.id)continue;
-   const life=1-Math.max(a.a/a.brk,b.a/b.brk);if(life<=0)continue;
-   g.globalAlpha=.10*life;g.lineWidth=Math.max(.6*D,a.w*life);g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke()}
   // Perlen: Lichtpunkt + dunkler Rand (Sprite), werden beim Eintrocknen kleiner
   BEADS=BEADS.filter(b=>(b.a+=dt)<b.l).slice(-700);
   for(const b of BEADS){const k=b.a/b.l,r=b.r*(1-k*.5);g.globalAlpha=Math.min(1,(b.l-b.a)/2)*(.35+Math.min(.45,r/D*.25));g.drawImage(drop,b.x-r,b.y-r,r*2,r*2)}
@@ -707,7 +719,7 @@ const skyFx=(()=>{
     o.dens+=(R()-.5)*dt*3;o.dens=Math.max(0,Math.min(1,o.dens));
     const n=Math.max(1,Math.round((o.y-oy)/(1.6*D)));
     for(let k=1;k<=n;k++){const yy=oy+(o.y-oy)*k/n;
-     FILM.push({id:o.id,x:o.x-(Math.sin(o.ph)*.5)*D,y:yy-o.r*.7,w:o.r*.45,a:0,brk:.25+R()*.9,p:.05+o.dens*.22})}
+     (FILM.get(o.id)||(FILM.set(o.id,[]),FILM.get(o.id))).push({id:o.id,x:o.x-(Math.sin(o.ph)*.5)*D,y:yy-o.r*.7,w:o.r*.5,a:0,brk:.3+R()*2.2,p:.05+o.dens*.22})}
     // Tropfen verliert dabei etwas Wasser und sammelt Perlen auf seinem Weg ein
     o.r=Math.max(2.6*D,o.r-(o.y-oy)*.004);
     for(let k=BEADS.length-1;k>=0;k--){const b=BEADS[k];if(Math.abs(b.x-o.x)<o.r&&b.y>o.y-o.r&&b.y<o.y+o.r){o.r=Math.min(9*D,o.r+b.r*.15);BEADS.splice(k,1)}}
@@ -717,12 +729,43 @@ const skyFx=(()=>{
    const st=o.v>0?1+Math.min(.6,o.v/(200*D)):1;g.globalAlpha=fade;g.drawImage(drop,o.x-o.r,o.y-o.r*st,o.r*2,o.r*(1+st))}
   g.globalAlpha=1;
  }
+ // Schnee: Flocken in drei Tiefen; ferne klein und ruhig, nahe groß und unscharf (Bokeh), mittlere als lockere Flocken
+ // aus mehreren Bällchen, die sich drehen. Taumeln + Turbulenz + Böen. Unten sammelt sich Schnee am Rand.
+ const flakes=[0,1,2].map(s=>sprite(64,(q,S)=>{let k=s*13+5;const rr=()=>(k=(k*9301+49297)%233280)/233280;
+   for(let i=0;i<5+s;i++){const a=rr()*6.28,d=rr()*S*.18,x=S/2+Math.cos(a)*d,y=S/2+Math.sin(a)*d,r=S*(.12+rr()*.12);
+    const gr=q.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,.7)');gr.addColorStop(.45,'rgba(255,255,255,.38)');gr.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=gr;q.beginPath();q.arc(x,y,r,0,7);q.fill()}
+   const h=q.createRadialGradient(S/2,S/2,0,S/2,S/2,S*.45);h.addColorStop(0,'rgba(255,255,255,.25)');h.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=h;q.fillRect(0,0,S,S)}));
+ const bokeh=sprite(64,(q,S)=>{const gr=q.createRadialGradient(S/2,S/2,0,S/2,S/2,S/2);gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(.7,'rgba(255,255,255,.4)');gr.addColorStop(.9,'rgba(255,255,255,.18)');gr.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=gr;q.fillRect(0,0,S,S)});
+ let pile=null;
+ function pileY(x){if(!pile)return H;const f=x/W*(pile.length-1),i=Math.max(0,Math.min(pile.length-2,Math.floor(f))),u=f-i;return H-(pile[i]*(1-u)+pile[i+1]*u)}
  function doSnow(dt){
-  const speed=45*D;g.fillStyle='#fff';
-  for(const o of P){const z=o.z;o.y+=speed*o.v*(.5+z*.9)*dt;o.x+=(Math.sin(T*1.2+o.p)*18+6)*D*dt*(.5+z);
-   if(o.y>H+12*D){o.y=-12*D;o.x=R()*W}
-   if(z>.82){const r=(4+(z-.82)*40)*D;g.globalAlpha=.59;g.drawImage(dot,o.x-r,o.y-r,2*r,2*r)}
-   else{g.globalAlpha=(110+z*140)/255;g.beginPath();g.arc(o.x,o.y,(1.1+z*2.6)*D,0,7);g.fill()}}
+  windStep(dt);
+  if(!pile){pile=new Float32Array(Math.ceil(W/(6*D))+2);for(let i=0;i<pile.length;i++){const x=i/(pile.length-1);pile[i]=(7+4*Math.sin(x*9+1)+2.5*Math.sin(x*23+4)+(R()-.5)*1.5)*D}}
+  for(const o of P){
+   const z=o.z,r=z<.4?(.7+z*2.2)*D:z<.8?(1.6+(z-.4)*7)*D:(5+(z-.8)*35)*D;
+   const vy=(z<.4?18+z*40:z<.8?32+z*30:55+z*40)*D*o.v;
+   // Taumeln (eigene Frequenz) + Turbulenz (Feld aus Sinuswellen) + Wind
+   const turb=Math.sin(o.y/D*.013+T*.7+o.p)*Math.cos(o.x/D*.009-T*.4)*22;
+   const vx=(Math.sin(T*o.f+o.p)*(10+z*16)+turb+wind*140*(.5+z))*D;
+   o.x+=vx*dt;o.y+=vy*dt;o.s+=o.sp*dt;
+   const ground=pileY(o.x);
+   if(o.y>ground-r*.3){ // gelandet: Haufen wächst ein wenig (nur mittlere/ferne)
+    if(z<.8&&pile){const i=Math.round(o.x/W*(pile.length-1));if(i>=0&&i<pile.length)pile[i]=Math.min(26*D,pile[i]+.06*D)}
+    o.y=-r-R()*40*D;o.x=R()*(W+80*D)-40*D;continue}
+   if(o.x<-60*D)o.x+=W+120*D;else if(o.x>W+60*D)o.x-=W+120*D;
+   if(z>=.8){g.globalAlpha=.32+(.2*(1-(z-.8)*5));g.drawImage(bokeh,o.x-r,o.y-r,r*2,r*2)}
+   else if(z>=.4){g.globalAlpha=.8;g.save();g.translate(o.x,o.y);g.rotate(o.s);g.drawImage(flakes[o.k],-r*1.6,-r*1.6,r*3.2,r*3.2);g.restore()}
+   else{g.globalAlpha=.35+z*.9;g.drawImage(dot,o.x-r,o.y-r,r*2,r*2)}
+  }
+  // Haufen leicht glätten, damit keine Zacken entstehen
+  for(let i=1;i<pile.length-1;i++)pile[i]+=(pile[i-1]+pile[i+1]-2*pile[i])*.02;
+  const path=new Path2D();path.moveTo(0,H);for(let i=0;i<pile.length;i++)path.lineTo(i/(pile.length-1)*W,H-pile[i]);path.lineTo(W,H);path.closePath();
+  let top=H;for(const p of pile)top=Math.min(top,H-p);
+  const gr=g.createLinearGradient(0,top,0,H);gr.addColorStop(0,'rgba(250,252,255,.96)');gr.addColorStop(.35,'rgba(226,234,246,.94)');gr.addColorStop(1,'rgba(176,192,214,.92)');
+  g.globalAlpha=1;g.fillStyle=gr;g.fill(path);
+  g.save();g.clip(path);g.globalAlpha=.25;g.strokeStyle='#fff';g.lineWidth=3*D;g.translate(0,1.5*D);g.stroke(path);g.restore();
+  // Glitzern auf der Oberfläche
+  g.fillStyle='#fff';for(let i=0;i<pile.length;i+=3){const s=Math.sin(i*12.9898+Math.floor(T*2.5+i)*78.233)*43758.5453%1;if(s>.82){g.globalAlpha=(s-.82)*4;g.beginPath();g.arc(i/(pile.length-1)*W,H-pile[i]+2*D,.9*D,0,7);g.fill()}}
   g.globalAlpha=1;
  }
  function bolt(x0,y0,x1,y1,disp,wd,depth){
