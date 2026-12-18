@@ -567,9 +567,9 @@ const snd=(()=>{
   if(!ac)return;const f=type==='sheet'?1:far;
   const name=f<.2&&type==='bolt'?(Math.random()<.5?'thunder1':'thunder2'):f<.45?(Math.random()<.5?'thunder3':'thunder4'):(Math.random()<.5?'thunder5':'thunder6');
   const b=bufs[name];if(!b)return;
-  const delay=f<.2?.08+Math.random()*.4:.7+f*5+Math.random()*1.2;
+  const delay=f<.2?.08+Math.random()*.35:.5+f*3.5+Math.random()*.8;
   const s=ac.createBufferSource();s.buffer=b;s.playbackRate.value=.92+Math.random()*.16;
-  const g=ac.createGain();g.gain.value=(1-f*.65)*(type==='cloud'?.8:1);
+  const g=ac.createGain();g.gain.value=(1-f*.45)*(type==='cloud'?.85:1);
   let node=s.connect(g);if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=(Math.random()-.5)*.6;node=node.connect(p)}
   node.connect(master);s.start(ac.currentTime+delay);
  }
