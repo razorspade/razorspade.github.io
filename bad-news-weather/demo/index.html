@@ -557,7 +557,7 @@ const skyFx=(()=>{
   const n={RAIN:170,THUNDER:200,DRIZZLE:90,SNOW:130}[C]||0;
   P=Array.from({length:n},()=>({x:R()*W,y:R()*H,z:R(),v:.6+R()*.8,p:R()*6.28,g:H*(.72+R()*.3)}));
   const m={RAIN:60,THUNDER:70,DRIZZLE:44}[C]||0;
-  G=Array.from({length:m},()=>{const o=newG();o.a=R()*o.l;return o});SPL=[];bolts=[];flash=0;
+  G=Array.from({length:m},()=>{const o=newG();o.a=R()*o.l;return o});SPL=[];waterLv=-1;bolts=[];flash=0;
  }
  function size(){D=Math.min(devicePixelRatio||1,2);const w=Math.round(innerWidth*D),h=Math.round(innerHeight*D);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;W=w;H=h;setup()}}
  function set(cat){if(cat===C)return;C=cat;size();setup();if(!raf){last=0;raf=requestAnimationFrame(loop)}}
@@ -566,14 +566,31 @@ const skyFx=(()=>{
   for(const o of P){
    const z=o.z,len=(dz?5+z*5:10+z*26)*D,v=speed*o.v*(.55+z*.6);
    o.y+=v*dt;o.x-=v*dt*sl;
-   if(o.y>o.g){if(z>.45&&!dz)SPL.push({x:o.x,y:o.g,a:0});o.y=-len-R()*H*.25;o.x=R()*(W+H*sl);o.g=H*(.72+R()*.3)}
+   if(o.y>waterY(o.x)){if(z>.45&&R()<(dz?.35:.8))SPL.push({x:o.x,a:0});o.y=-len-R()*H*.25;o.x=R()*(W+H*sl)}
    const a=(dz?50+z*70:35+z*120)/255;g.strokeStyle=z>.6?'#ddeeff':'#b4cce2';g.lineWidth=(dz?1.1+z*.6:.8+z*1.6)*D;
    g.globalAlpha=a/3;g.beginPath();g.moveTo(o.x+len*sl,o.y-len);g.lineTo(o.x+len*sl*.45,o.y-len*.45);g.stroke();
    g.globalAlpha=a;g.beginPath();g.moveTo(o.x+len*sl*.45,o.y-len*.45);g.lineTo(o.x,o.y);g.stroke();
   }
-  g.strokeStyle='#ddeeff';g.lineWidth=D;
-  SPL=SPL.filter(s=>(s.a+=dt)<.35).slice(-24);
-  for(const s of SPL){const k=s.a/.35,rr=(2+k*9)*D;g.globalAlpha=(1-k)*.43;g.beginPath();g.ellipse(s.x,s.y,rr,rr*.28,0,0,7);g.stroke()}
+  g.globalAlpha=1;
+  doWater(dt,dz);
+ }
+ // Wasser sammelt sich am unteren Bildschirmrand (statt Pfützen am Boden – hinten ist ja Himmel)
+ let waterLv=-1;
+ const waterY=x=>H-waterLv+Math.sin(x/D*.012+T*1.6)*1.6*D+Math.sin(x/D*.031-T*2.3)*.9*D;
+ function doWater(dt,dz){
+  const maxLv=(dz?12:C==='THUNDER'?26:22)*D;
+  if(waterLv<0)waterLv=maxLv*.55;
+  waterLv=Math.min(maxLv,waterLv+dt*maxLv/30);
+  const top=H-waterLv-4*D,gr=g.createLinearGradient(0,top,0,H);
+  gr.addColorStop(0,'rgba(184,212,238,.25)');gr.addColorStop(.35,'rgba(92,124,152,.42)');gr.addColorStop(1,'rgba(28,44,60,.62)');
+  const step=8*D,path=new Path2D();path.moveTo(0,H);
+  for(let x=0;x<=W+step;x+=step)path.lineTo(x,waterY(x));
+  path.lineTo(W,H);path.closePath();g.fillStyle=gr;g.fill(path);
+  const line=new Path2D();line.moveTo(0,waterY(0));for(let x=step;x<=W+step;x+=step)line.lineTo(x,waterY(x));
+  g.strokeStyle='#e8f4ff';g.globalAlpha=.47;g.lineWidth=1.2*D;g.stroke(line);
+  g.lineWidth=D;
+  SPL=SPL.filter(s=>(s.a+=dt)<.45).slice(-40);
+  for(const s of SPL){const k=s.a/.45,rr=(1.5+k*8)*D,sy=waterY(s.x)+2*D;g.globalAlpha=(1-k)*.47;g.beginPath();g.ellipse(s.x,sy,rr,rr*.22,0,0,7);g.stroke()}
   g.globalAlpha=1;
  }
  function doGlass(dt){
